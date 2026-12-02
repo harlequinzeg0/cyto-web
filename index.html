@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyto</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
+      /* The game is laid out for a screen of 16 by 9. The canvas is the largest one of that shape that fits the window. */
+      #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #unity-canvas { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); background: #05070b; outline: none; }
+      #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 240px; height: 3px; background: #1b2530; }
+      #loading-bar { width: 0; height: 100%; background: #e9c46a; }
+      #message { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; font: 14px sans-serif; color: #c8d0d8; }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="unity-canvas" tabindex="-1"></canvas>
+    </div>
+    <div id="loading"><div id="loading-bar"></div></div>
+    <div id="message"></div>
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      var message = document.querySelector("#message");
+
+      // Unity calls this for its warnings and errors. A warning goes away after a few seconds.
+      function showBanner(text, type) {
+        message.textContent = text;
+        if (type != "error") setTimeout(function () { if (message.textContent == text) message.textContent = ""; }, 5000);
+      }
+
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/Web.data.unityweb",
+        frameworkUrl: buildUrl + "/Web.framework.js.unityweb",
+        codeUrl: buildUrl + "/Web.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Harlequinz Interactive",
+        productName: "Cyto",
+        productVersion: "1.0",
+        showBanner: showBanner,
+        // The saves of the game are files. This keeps them in the browser, for the next visit.
+        autoSyncPersistentDataPath: true,
+      };
+
+      var script = document.createElement("script");
+      script.src = buildUrl + "/Web.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.querySelector("#loading-bar").style.width = 100 * progress + "%";
+        }).then(function () {
+          document.querySelector("#loading").style.display = "none";
+          // The keys go to the canvas only when it has the focus.
+          canvas.focus();
+        }).catch(function (error) {
+          showBanner(String(error), "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
