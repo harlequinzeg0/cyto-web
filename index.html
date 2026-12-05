@@ -6,10 +6,16 @@
     <title>Cyto</title>
     <style>
       /* On a touch screen, a drag steers the cell: the page must not scroll, zoom, or select text under the finger. */
-      html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      html, body { margin: 0; width: 100%; height: 100%; background: #05070b; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      /* On a phone the page can be taller than the part of it that shows, because the bars of the browser come and go.
+         After a turn of the phone the page stayed scrolled, and the game sat off center until a finger dragged it back.
+         A body that is fixed to the window has nothing to scroll. */
+      body { position: fixed; inset: 0; }
       /* The game is laid out for a screen of 16 by 9. The canvas is the largest one of that shape that fits the window. */
       #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
       #unity-canvas { width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); background: #05070b; outline: none; touch-action: none; }
+      /* On a phone, vh is the height of the window with the bars of the browser hidden. dvh is the height that shows now. */
+      @supports (height: 100dvh) { #unity-canvas { width: min(100dvw, 177.78dvh); height: min(100dvh, 56.25dvw); } }
       #loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 240px; height: 3px; background: #1b2530; }
       #loading-bar { width: 0; height: 100%; background: #e9c46a; }
       #message { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; font: 14px sans-serif; color: #c8d0d8; }
@@ -35,6 +41,13 @@
       // No Mac has a touch screen: a "Mac" that takes more than one finger is an iPad.
       var isIpad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 
+      // A phone has three pixels of the screen for each pixel of the page, and the game fills each of them with the
+      // water and its glow. That is more than the graphics chip of a phone keeps up with: an iPhone gave 30 to 40
+      // frames in a second in the first stage. Unity: a lower devicePixelRatio "can help performance on lower-end
+      // mobile devices". Two pixels for one is enough for this art on a small screen.
+      var isMobile = isIpad || /Mobile|Android|iP(ad|hone)/.test(navigator.appVersion);
+      var maxMobilePixelRatio = 2;
+
       var buildUrl = "Build";
       var config = {
         arguments: [],
@@ -51,6 +64,13 @@
         // This runs after Unity reads the browser and before the game starts.
         preRun: [function (module) { if (isIpad) module.SystemInfo.mobile = true; }],
       };
+
+      if (isMobile) config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, maxMobilePixelRatio);
+
+      // Some browsers leave the page scrolled after a turn of the phone, and say so late. Put it back, now and a moment after.
+      function settle() { window.scrollTo(0, 0); }
+      window.addEventListener("resize", settle);
+      window.addEventListener("orientationchange", function () { settle(); setTimeout(settle, 300); });
 
       var script = document.createElement("script");
       script.src = buildUrl + "/Web.loader.js";
